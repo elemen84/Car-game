@@ -46,14 +46,13 @@ class Particula:
 
 # --- CLASE COCHE ---
 class Coche:
-    def __init__(self, x, y, color, teclas, angulo_inicial, es_ia=False, dificultad=None):
+    def __init__(self, x, y, imagen_path, teclas, angulo_inicial, es_ia=False, dificultad=None, escala=1.0):
         self.pos = pygame.math.Vector2(x, y)
-        self.color = color
         self.teclas = teclas
         self.es_ia = es_ia
         self.dificultad = dificultad
 
-        self.ancho, self.alto = 45, 28
+        self.ancho, self.alto = int(85 * escala), int(57 * escala)
         self.angulo = angulo_inicial
         self.velocidad_lineal = 0
         self.max_vel = 5
@@ -64,9 +63,17 @@ class Coche:
         self.radio_colision = max(self.ancho, self.alto) / 2 * 0.8
         self.rect_colision = pygame.Rect(0, 0, self.radio_colision * 2, self.radio_colision * 2)
 
-        self.surf_base = pygame.Surface((self.ancho, self.alto), pygame.SRCALPHA)
-        pygame.draw.rect(self.surf_base, self.color, (0, 0, self.ancho, self.alto), border_radius=6)
-        pygame.draw.rect(self.surf_base, (200, 230, 255), (self.ancho - 15, 5, 10, self.alto - 10), border_radius=2)
+        # Cargar imagen PNG
+        try:
+            img_temp = pygame.image.load(imagen_path).convert_alpha()
+            img_temp = pygame.transform.rotate(img_temp, 90)  # Rotar 90 grados
+            self.surf_base = pygame.transform.scale(img_temp, (self.ancho, self.alto))
+        except:
+            # Si no encuentra la imagen, crear rectángulo por defecto
+            color = ROJO if "rojo" in imagen_path else AZUL
+            self.surf_base = pygame.Surface((self.ancho, self.alto), pygame.SRCALPHA)
+            pygame.draw.rect(self.surf_base, color, (0, 0, self.ancho, self.alto), border_radius=6)
+            pygame.draw.rect(self.surf_base, (200, 230, 255), (self.ancho - 15, 5, 10, self.alto - 10), border_radius=2)
 
         # Variables IA
         self.tiempo_decision = 0
@@ -150,7 +157,7 @@ class Coche:
         else:
             self.velocidad_lineal *= self.friccion
 
-    def actualizar(self, limites, bola_pos=None):
+    def actualizar(self, limites):
         pos_previa = self.pos.copy()
         rad = math.radians(self.angulo)
         self.pos.x += math.cos(rad) * self.velocidad_lineal
@@ -164,19 +171,6 @@ class Coche:
             self.velocidad_lineal *= -0.6
             self.actualizar_rotacion()
             return
-
-        # VERIFICAR COLISIÓN CON LA BOLA (objeto insuperable)
-        if bola_pos is not None:
-            dx = self.pos.x - bola_pos.x
-            dy = self.pos.y - bola_pos.y
-            distancia = math.sqrt(dx * dx + dy * dy)
-            distancia_minima = self.radio_colision + 18  # 18 es el radio de la bola
-
-            if distancia < distancia_minima:
-                # BLOQUEAR MOVIMIENTO: restaurar posición previa
-                self.pos = pos_previa
-                self.velocidad_lineal *= 0.3  # Reducir velocidad al chocar
-                self.actualizar_rotacion()
 
     def dibujar(self, pantalla):
         pantalla.blit(self.surf_rotada, self.rect_rotado)
@@ -193,7 +187,7 @@ class Bola:
         self.pos = pygame.math.Vector2(x, y)
         self.radio = 18
         self.vel = pygame.math.Vector2(0, 0)
-        self.friccion = 0.97
+        self.friccion = 0.985  # Más inercia (antes 0.97)
         self.rect = pygame.Rect(x - self.radio, y - self.radio, self.radio * 2, self.radio * 2)
 
     def actualizar(self, limites):
@@ -241,8 +235,8 @@ class Juego:
         self.fuente_pequena = pygame.font.SysFont("Verdana", 20, bold=True)
 
         self.limites = pygame.Rect(60, 100, ANCHO - 120, ALTO - 180)
-        self.meta_roja = pygame.Rect(60, ALTO // 2 - 80, 15, 160)
-        self.meta_azul = pygame.Rect(ANCHO - 75, ALTO // 2 - 80, 15, 160)
+        self.meta_roja = pygame.Rect(60, ALTO // 2 - 100, 15, 200)
+        self.meta_azul = pygame.Rect(ANCHO - 75, ALTO // 2 - 100, 15, 200)
 
         self.puntos_rojo = 0
         self.puntos_azul = 0
@@ -294,16 +288,16 @@ class Juego:
         pygame.display.flip()
 
     def resetear_posiciones(self):
-        teclas_rojo = [pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT]
-        teclas_azul = [pygame.K_w, pygame.K_s, pygame.K_a, pygame.K_d]
+        teclas_rojo = [pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT]  # Izquierdo = Flechas
+        teclas_azul = [pygame.K_w, pygame.K_s, pygame.K_a, pygame.K_d]  # Derecho = WASD
 
-        self.coche_rojo = Coche(ANCHO // 4, ALTO // 2, ROJO, teclas_rojo, 0)
+        self.coche_rojo = Coche(ANCHO // 4 - 60, ALTO // 2, "coche_rojo.png", teclas_rojo, 0, escala=1.0)
 
         if self.modo_juego == "pvpc":
-            self.coche_azul = Coche(3 * ANCHO // 4, ALTO // 2, AZUL,
-                                    teclas_azul, 180, es_ia=True, dificultad=self.dificultad)
+            self.coche_azul = Coche(3 * ANCHO // 4 + 60, ALTO // 2, "coche_azul.png",
+                                    teclas_azul, 180, es_ia=True, dificultad=self.dificultad, escala=1.20)
         else:
-            self.coche_azul = Coche(3 * ANCHO // 4, ALTO // 2, AZUL, teclas_azul, 180)
+            self.coche_azul = Coche(3 * ANCHO // 4 + 60, ALTO // 2, "coche_azul.png", teclas_azul, 180, escala=1.20)
 
         self.bola = Bola(ANCHO // 2, ALTO // 2)
 
@@ -402,15 +396,16 @@ class Juego:
     def procesar_colisiones(self):
         """Aplicar física de impacto cuando hay contacto"""
         coches = [self.coche_rojo, self.coche_azul]
+        impactos = []  # Guardar impactos para combinarlos
 
         for coche in coches:
             dx = self.bola.pos.x - coche.pos.x
             dy = self.bola.pos.y - coche.pos.y
             distancia = math.sqrt(dx * dx + dy * dy)
 
-            distancia_minima = coche.radio_colision + self.bola.radio + 1
+            distancia_minima = coche.radio_colision + self.bola.radio
 
-            # Solo aplicar física si hay contacto cercano
+            # Solo aplicar física si hay contacto
             if distancia < distancia_minima:
                 if distancia < 0.1:
                     dx, dy = random.choice([(1, 0), (-1, 0), (0, 1), (0, -1)])
@@ -423,17 +418,114 @@ class Juego:
                 rad = math.radians(coche.angulo)
                 vel_x = math.cos(rad) * coche.velocidad_lineal
                 vel_y = -math.sin(rad) * coche.velocidad_lineal
+                velocidad_coche = math.sqrt(vel_x * vel_x + vel_y * vel_y)
 
                 producto_punto = dx * vel_x + dy * vel_y
 
-                # Aplicar fuerza a la bola
-                if producto_punto > 0:
-                    fuerza = max(abs(coche.velocidad_lineal), 2.0) * 1.5
-                    self.bola.vel.x += dx * fuerza * 0.3 + vel_x * 0.4
-                    self.bola.vel.y += dy * fuerza * 0.3 + vel_y * 0.4
+                # Calcular fuerza del impacto
+                if velocidad_coche > 0.5:  # Coche en movimiento
+                    if producto_punto > 0:
+                        # Golpe frontal
+                        multiplicador = 1.8
+                        fuerza_x = dx * velocidad_coche * multiplicador + vel_x * 0.6
+                        fuerza_y = dy * velocidad_coche * multiplicador + vel_y * 0.6
+                    else:
+                        # Golpe lateral/trasero
+                        fuerza_x = dx * velocidad_coche * 0.8
+                        fuerza_y = dy * velocidad_coche * 0.8
                 else:
-                    self.bola.vel.x += dx * 1.5
-                    self.bola.vel.y += dy * 1.5
+                    # Coche quieto: REBOTE - la bola rebota contra el coche estático
+                    # Reflejar velocidad de la bola
+                    vel_bola_x = self.bola.vel.x
+                    vel_bola_y = self.bola.vel.y
+
+                    # Calcular componente normal de la velocidad
+                    vel_normal = vel_bola_x * dx + vel_bola_y * dy
+
+                    # Rebote con pérdida de energía (0.7 = coeficiente de restitución)
+                    fuerza_x = vel_bola_x - 1.7 * vel_normal * dx
+                    fuerza_y = vel_bola_y - 1.7 * vel_normal * dy
+
+                impactos.append({
+                    'fuerza_x': fuerza_x,
+                    'fuerza_y': fuerza_y,
+                    'dx': dx,
+                    'dy': dy,
+                    'distancia': distancia,
+                    'distancia_minima': distancia_minima,
+                    'velocidad_coche': velocidad_coche
+                })
+
+        # Si hay impactos, aplicarlos
+        if len(impactos) == 1:
+            # Un solo coche golpea - separar COMPLETAMENTE la bola
+            superposicion = impactos[0]['distancia_minima'] - impactos[0]['distancia']
+            separacion_total = superposicion + 3  # Margen extra
+            self.bola.pos.x += impactos[0]['dx'] * separacion_total
+            self.bola.pos.y += impactos[0]['dy'] * separacion_total
+            self.bola.rect.center = self.bola.pos
+
+            self.bola.vel.x = impactos[0]['fuerza_x']
+            self.bola.vel.y = impactos[0]['fuerza_y']
+
+        elif len(impactos) == 2:
+            # Dos coches golpean
+            # Si ambos están quietos, es un rebote doble
+            if impactos[0]['velocidad_coche'] < 0.5 and impactos[1]['velocidad_coche'] < 0.5:
+                # Rebote entre dos coches estáticos - usar solo el primero
+                superposicion = impactos[0]['distancia_minima'] - impactos[0]['distancia']
+                separacion_total = superposicion + 3
+                self.bola.pos.x += impactos[0]['dx'] * separacion_total
+                self.bola.pos.y += impactos[0]['dy'] * separacion_total
+                self.bola.rect.center = self.bola.pos
+
+                self.bola.vel.x = impactos[0]['fuerza_x']
+                self.bola.vel.y = impactos[0]['fuerza_y']
+            else:
+                # Al menos uno se mueve: sumar fuerzas
+                fuerza_total_x = impactos[0]['fuerza_x'] + impactos[1]['fuerza_x']
+                fuerza_total_y = impactos[0]['fuerza_y'] + impactos[1]['fuerza_y']
+
+                # Separar bola hacia donde haya menos presión
+                dx_total = impactos[0]['dx'] + impactos[1]['dx']
+                dy_total = impactos[0]['dy'] + impactos[1]['dy']
+                magnitud = math.sqrt(dx_total ** 2 + dy_total ** 2)
+
+                if magnitud > 0.1:
+                    dx_total /= magnitud
+                    dy_total /= magnitud
+                    self.bola.pos.x += dx_total * 5
+                    self.bola.pos.y += dy_total * 5
+                else:
+                    # Si está exactamente en medio, empujar hacia arriba
+                    self.bola.pos.y -= 5
+
+                self.bola.rect.center = self.bola.pos
+
+                # Aplicar fuerza combinada
+                self.bola.vel.x = fuerza_total_x
+                self.bola.vel.y = fuerza_total_y
+
+    def verificar_y_corregir_superposicion_bola_coches(self):
+        """Evitar que la bola se superponga con los coches"""
+        coches = [self.coche_rojo, self.coche_azul]
+
+        for coche in coches:
+            dx = self.bola.pos.x - coche.pos.x
+            dy = self.bola.pos.y - coche.pos.y
+            distancia = math.sqrt(dx * dx + dy * dy)
+            distancia_minima = coche.radio_colision + self.bola.radio
+
+            if distancia < distancia_minima:
+                # Empujar la bola fuera del coche
+                if distancia < 0.1:
+                    dx, dy = 1, 0
+                    distancia = 1
+
+                factor = distancia_minima / distancia
+                self.bola.pos.x = coche.pos.x + dx * factor
+                self.bola.pos.y = coche.pos.y + dy * factor
+                self.bola.rect.center = self.bola.pos
 
     def verificar_victoria(self):
         if self.puntos_rojo >= 3:
@@ -486,16 +578,64 @@ class Juego:
         else:
             self.coche_azul.controlar(keys)
 
-        # Actualizar coches con verificación de colisión con la bola
-        self.coche_rojo.actualizar(self.limites, self.bola.pos)
-        self.coche_azul.actualizar(self.limites, self.bola.pos)
+        # Actualizar coches
+        self.coche_rojo.actualizar(self.limites)
+        self.coche_azul.actualizar(self.limites)
+
+        # Colisión entre coches (sólidos)
+        dx = self.coche_azul.pos.x - self.coche_rojo.pos.x
+        dy = self.coche_azul.pos.y - self.coche_rojo.pos.y
+        distancia = math.sqrt(dx * dx + dy * dy)
+        distancia_minima = self.coche_rojo.radio_colision + self.coche_azul.radio_colision
+
+        if distancia < distancia_minima:
+            # Normalizar vector
+            if distancia < 0.1:
+                dx, dy = 1, 0
+                distancia = 1
+
+            nx = dx / distancia
+            ny = dy / distancia
+
+            # Separar coches completamente
+            superposicion = distancia_minima - distancia
+            self.coche_rojo.pos.x -= nx * (superposicion / 2 + 2)
+            self.coche_rojo.pos.y -= ny * (superposicion / 2 + 2)
+            self.coche_azul.pos.x += nx * (superposicion / 2 + 2)
+            self.coche_azul.pos.y += ny * (superposicion / 2 + 2)
+
+            self.coche_rojo.actualizar_rotacion()
+            self.coche_azul.actualizar_rotacion()
+
+            # Transferencia de momentum (rebote)
+            vel_relativa_x = self.coche_rojo.velocidad_lineal * math.cos(math.radians(self.coche_rojo.angulo)) - \
+                             self.coche_azul.velocidad_lineal * math.cos(math.radians(self.coche_azul.angulo))
+            vel_relativa_y = -self.coche_rojo.velocidad_lineal * math.sin(math.radians(self.coche_rojo.angulo)) + \
+                             self.coche_azul.velocidad_lineal * math.sin(math.radians(self.coche_azul.angulo))
+
+            # Producto punto para determinar si se están acercando
+            vel_rel_normal = vel_relativa_x * nx + vel_relativa_y * ny
+
+            if vel_rel_normal < 0:  # Se están acercando
+                # Aplicar rebote
+                impulso = vel_rel_normal * 0.8
+
+                rad_rojo = math.radians(self.coche_rojo.angulo)
+                componente_rojo = (math.cos(rad_rojo) * nx - math.sin(rad_rojo) * ny)
+                self.coche_rojo.velocidad_lineal -= impulso * componente_rojo * 0.5
+
+                rad_azul = math.radians(self.coche_azul.angulo)
+                componente_azul = (math.cos(rad_azul) * nx - math.sin(rad_azul) * ny)
+                self.coche_azul.velocidad_lineal += impulso * componente_azul * 0.5
 
         # Actualizar bola
         self.bola.actualizar(self.limites)
 
-        # Aplicar física de impacto si hay contacto
-        for _ in range(5):
-            self.procesar_colisiones()
+        # Aplicar física de impacto
+        self.procesar_colisiones()
+
+        # Verificar que la bola nunca se superponga con los coches
+        self.verificar_y_corregir_superposicion_bola_coches()
 
         if self.bola.rect.colliderect(self.meta_roja):
             self.puntos_azul += 1
